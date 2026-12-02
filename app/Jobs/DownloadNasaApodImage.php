@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\NasaMedia;
+use App\Support\ApodPreview;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -220,6 +221,13 @@ class DownloadNasaApodImage implements ShouldQueue
                 throw new RuntimeException(
                     'APOD source changed during image download.'
                 );
+            }
+
+            // Preview creation must never make a successful APOD import fail.
+            try {
+                ApodPreview::generate($filename);
+            } catch (\Throwable $exception) {
+                report($exception);
             }
         } finally {
             if ($disk->exists($temporaryPath)) {

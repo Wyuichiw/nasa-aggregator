@@ -1,58 +1,133 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# NASA Aggregator
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Вебзастосунок для перегляду даних NASA: астрономічних медіа (APOD), навколоземних астероїдів, їхніх зближень із Землею та персонального списку спостереження.
 
-## About Laravel
+## Можливості
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- Головна сторінка та Dashboard з оглядом даних NASA.
+- NASA Media: перегляд імпортованих APOD (зображення й відео).
+- Asteroids: каталог астероїдів, параметри зближення та індикатори потенційної небезпеки.
+- Watchlist: особистий список астероїдів із нотатками.
+- Реєстрація, вхід, підтвердження email, профіль та відновлення пароля.
+- Адаптивний інтерфейс, світла й темна теми.
+- Локальне зберігання APOD і оптимізовані WebP-прев'ю (для зображень, які підтримуються обробником).
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Технології
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Laravel 13 / PHP 8.5 (Docker Sail), MySQL 8.4, Blade, Tailwind CSS, Alpine.js, Vite, Docker Compose.
 
-## Learning Laravel
+## Перший запуск
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+**Потрібні:** Git, Docker Desktop із запущеним Docker Engine, а для початкового встановлення — Composer і PHP на комп'ютері. Якщо залежності `vendor/` вже встановлені, крок `composer install` можна пропустити.
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```powershell
+# У корені репозиторію
+composer install
+Copy-Item .env.example .env
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+У файлі `.env` перевірте параметри:
 
-## Contributing
+```dotenv
+APP_NAME="NASA Aggregator"
+APP_URL=http://localhost
+APP_PORT=80
+DB_CONNECTION=mysql
+DB_HOST=mysql
+DB_PORT=3306
+DB_DATABASE=nasa_aggregator
+DB_USERNAME=sail
+DB_PASSWORD=
+QUEUE_CONNECTION=database
+NASA_API_KEY=YOUR_NASA_API_KEY
+NASA_API_BASE_URL=https://api.nasa.gov
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+`NASA_API_KEY` отримайте на [api.nasa.gov](https://api.nasa.gov/). Це приватний ключ: **не додавайте `.env` до Git**. Значення `DB_PASSWORD` має бути узгоджене з параметрами MySQL у `compose.yaml`.
 
-## Code of Conduct
+```powershell
+docker compose up -d --build
+docker compose exec laravel.test php artisan key:generate
+docker compose exec laravel.test php artisan migrate
+docker compose exec laravel.test php artisan storage:link
+docker compose exec laravel.test npm install
+docker compose exec laravel.test npm run build
+docker compose exec laravel.test php artisan config:clear
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Відкрийте [http://localhost](http://localhost). За потреби для активної розробки замість збірки запустіть `docker compose exec laravel.test npm run dev` (порт Vite — 5173). Контейнери `queue` і `scheduler` описані в `compose.yaml`; перевіряйте їхній стан через `docker compose ps`.
 
-## Security Vulnerabilities
+> Якщо порт 80 зайнятий, встановіть інший `APP_PORT` у `.env` та відповідний порт у `APP_URL`, після чого перезапустіть контейнери. Не запускайте `docker compose down -v` без потреби: `-v` видаляє томи, зокрема дані MySQL.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Імпорт NASA
 
-## License
+Імпорт вимагає налаштованого `NASA_API_KEY` та доступу до NASA API.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+```powershell
+# Імпортувати APOD (типово за попередню добу UTC)
+docker compose exec laravel.test php artisan nasa:fetch-apod
+
+# Імпортувати APOD за конкретну дату
+docker compose exec laravel.test php artisan nasa:fetch-apod --date=2026-11-26
+
+# Поставити в чергу імпорт астероїдів за останні 7 днів
+docker compose exec laravel.test php artisan nasa:fetch-asteroids --days=7
+
+# Перерахувати збережені індекси небезпеки
+docker compose exec laravel.test php artisan nasa:recalculate-hazard
+```
+
+Для виконання поставлених у чергу завдань потрібен працюючий контейнер `queue`. Статус дивіться через `docker compose ps` і `docker compose logs queue`.
+
+### WebP-прев'ю APOD
+
+```powershell
+docker compose exec laravel.test php artisan apod:optimize-images
+```
+
+Ця команда створює прев'ю для вже завантажених локальних зображень (якщо доступна бібліотека PHP GD). Оригінали зберігаються; за відсутності прев'ю застосунок може використати вихідний файл. Для коректної видачі файлів потрібне `php artisan storage:link`.
+
+## Пошта та відновлення пароля
+
+Стандартний режим `MAIL_MAILER=log` **не надсилає листи**: повідомлення потрапляють у `storage/logs/laravel.log`. Для реального надсилання через Gmail SMTP змініть **лише локальний** `.env`:
+
+```dotenv
+MAIL_MAILER=smtp
+MAIL_SCHEME=smtp
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USERNAME=YOUR_GMAIL_ADDRESS
+MAIL_PASSWORD=YOUR_GOOGLE_APP_PASSWORD
+MAIL_FROM_ADDRESS=YOUR_GMAIL_ADDRESS
+MAIL_FROM_NAME="NASA Aggregator"
+```
+
+Потрібен [Google App Password](https://myaccount.google.com/apppasswords) для облікового запису з двоетапною перевіркою. Пароль застосунку вставляйте без пробілів. Ніколи не публікуйте SMTP-паролі та токени скидання пароля. Після змін виконайте:
+
+```powershell
+docker compose exec laravel.test php artisan config:clear
+```
+
+Перевірка: відкрийте `/forgot-password`, замовте лист для зареєстрованого облікового запису, перейдіть за посиланням і встановіть новий пароль. Посилання з `http://localhost` відкривається лише в локальному середовищі; після розгортання змініть `APP_URL` на публічну HTTPS-адресу. Для продакшену бажаний окремий транзакційний поштовий сервіс.
+
+## Перевірки якості
+
+```powershell
+docker compose exec laravel.test php artisan test
+docker compose exec laravel.test ./vendor/bin/pint --test
+docker compose exec laravel.test npm run build
+docker compose exec laravel.test php artisan view:cache
+docker compose exec laravel.test php artisan view:clear
+git diff --check
+```
+
+Для Stage 8 локально перевірено адаптивність та Lighthouse Mobile. Результати Lighthouse змінюються залежно від середовища; вони не є гарантією такої самої продуктивності на іншому комп'ютері чи сервері.
+
+## Командна робота
+
+1. Починайте зміни від актуальної `main` у власній гілці `feature/...`.
+2. Перед комітом запускайте тести та збірку.
+3. Не комітьте `.env`, `vendor/`, `node_modules/`, локальні логи, БД, згенеровані файли в `storage/` або `public/build/`.
+4. Створюйте Pull Request із коротким описом змін і результатів перевірок.
+
+Цей README описує локальне середовище проєкту. Налаштування публічного хостингу, поштових секретів та продуктивності потрібно виконувати окремо для конкретного сервера.

@@ -1,224 +1,202 @@
-
 <x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-            NASA Media Library
-        </h2>
-    </x-slot>
+    <x-slot name="header">NASA Media Library</x-slot>
 
-    <div class="py-10">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+    <div class="page-intro">
+        <div class="page-atmosphere" aria-hidden="true"></div>
+        <p class="page-kicker mb-3">Astronomy stories</p>
+        <h1 class="page-heading">The universe, one image at a time.</h1>
+        <p class="page-deck mt-3">Browse the photographs, discoveries and stories saved from NASA’s Astronomy Picture of the Day.</p>
+    </div>
 
-            <!-- Search and filters -->
-            <div class="bg-white rounded-xl shadow-sm p-6">
-                <h3 class="text-xl font-bold text-gray-800 mb-2">
-                    Explore NASA Media
-                </h3>
+    @php
+        $search = trim($filters['search'] ?? '');
+        $tagId = $filters['tag'] ?? null;
+        $activeTag = $tagId ? $tags->firstWhere('id', (int) $tagId) : null;
+        $hasFilters = $search !== '' || $tagId;
+    @endphp
 
-                <p class="text-gray-500 text-sm mb-6">
-                    Search astronomy pictures and filter by tags.
-                </p>
+    <!-- Search and filters -->
+    <section class="editorial-filter px-1 py-7 sm:px-3" aria-label="Search the media library">
+        @if ($errors->any())
+            <x-alert type="error" class="mb-5">
+                <p class="font-medium">Please correct the following errors:</p>
+                <ul class="mt-1 list-inside list-disc text-sm">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </x-alert>
+        @endif
 
-                @if ($errors->any())
-                    <div class="mb-5 rounded-lg border border-red-200 bg-red-50 p-4">
-                        <p class="font-semibold text-red-700">
-                            Please correct the following errors:
-                        </p>
-
-                        <ul class="mt-2 list-disc list-inside text-sm text-red-600">
-                            @foreach ($errors->all() as $error)
-                                <li>{{ $error }}</li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
-
-                <form method="GET" action="{{ route('media.index') }}">
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-
-                        <!-- Fulltext Search -->
-                        <div class="md:col-span-2">
-                            <label for="search"
-                                class="block text-sm font-medium text-gray-700 mb-2">
-                                Search Media
-                            </label>
-
-                            <input
-                                type="text"
-                                id="search"
-                                name="search"
-                                value="{{ $filters['search'] ?? '' }}"
-                                placeholder="Search galaxies, planets, nebulae..."
-                                maxlength="200"
-                                class="w-full border-gray-300 rounded-lg shadow-sm"
-                            >
-                        </div>
-
-                        <!-- Tag Filter -->
-                        <div>
-                            <label for="tag"
-                                class="block text-sm font-medium text-gray-700 mb-2">
-                                Filter by Tag
-                            </label>
-
-                            <select
-                                id="tag"
-                                name="tag"
-                                class="w-full border-gray-300 rounded-lg shadow-sm"
-                            >
-                                <option value="">All Tags</option>
-
-                                @foreach ($tags as $tag)
-                                    <option
-                                        value="{{ $tag->id }}"
-                                        @selected((string) ($filters['tag'] ?? '') === (string) $tag->id)
-                                    >
-                                        {{ $tag->name }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="flex flex-wrap gap-3 mt-5">
-                        <button
-                            type="submit"
-                            class="bg-blue-600 hover:bg-blue-700 text-white font-medium px-5 py-2 rounded-lg"
+        <form method="GET" action="{{ route('media.index') }}">
+            <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_15rem_auto] lg:items-end">
+                <!-- Fulltext Search -->
+                <div>
+                    <x-input-label for="search" value="Search media" />
+                    <div class="relative">
+                        <x-icon name="search" class="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-dust" />
+                        <input
+                            type="search"
+                            id="search"
+                            name="search"
+                            value="{{ $filters['search'] ?? '' }}"
+                            placeholder="Search galaxies, planets, nebulae..."
+                            maxlength="200"
+                            class="field py-3 pl-11 text-base"
                         >
-                            Search Media
-                        </button>
-
-                        <a
-                            href="{{ route('media.index') }}"
-                            class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-5 py-2 rounded-lg"
-                        >
-                            Reset
-                        </a>
-                    </div>
-                </form>
-            </div>
-
-            <!-- Media results -->
-            <div class="bg-white rounded-xl shadow-sm p-6">
-                <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
-                    <div>
-                        <h3 class="text-xl font-bold text-gray-800">
-                            Astronomy Gallery
-                        </h3>
-
-                        <p class="text-gray-500 text-sm mt-1">
-                            Total found: {{ $media->total() }}
-                        </p>
                     </div>
                 </div>
 
-                @if ($media->count() > 0)
-                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Tag Filter -->
+                <div>
+                    <x-input-label for="tag" value="Filter by tag" />
+                    <select id="tag" name="tag" class="field py-3 text-base">
+                        <option value="">All Tags</option>
 
-                        @foreach ($media as $item)
-                            <article class="border border-gray-200 rounded-xl overflow-hidden bg-white">
-
-                                <!-- Media preview -->
-                                <div class="bg-gray-100">
-                                    @if ($item->media_type === 'image')
-                                        @php
-                                            $hasLocalImage = $item->local_storage_path
-                                                && \Illuminate\Support\Facades\Storage::disk('public')
-                                                    ->exists($item->local_storage_path);
-
-                                            $imageUrl = $hasLocalImage
-                                                ? asset('storage/' . $item->local_storage_path)
-                                                : $item->source_url;
-                                        @endphp
-
-                                        <img
-                                            src="{{ $imageUrl }}"
-                                            alt="{{ $item->title }}"
-                                            loading="lazy"
-                                            class="w-full h-56 object-cover"
-                                        >
-                                    @else
-                                        <div class="h-56 flex flex-col items-center justify-center text-gray-600">
-                                            <span class="text-4xl mb-3">▶</span>
-                                            <span class="font-medium">NASA Video</span>
-                                        </div>
-                                    @endif
-                                </div>
-
-                                <!-- Media details -->
-                                <div class="p-5">
-                                    <p class="text-sm text-gray-500 mb-2">
-                                        {{ $item->media_date->format('d.m.Y') }}
-                                    </p>
-
-                                    <h4 class="text-lg font-bold text-gray-900 mb-3">
-                                        {{ $item->title }}
-                                    </h4>
-
-                                    <p class="text-gray-600 text-sm leading-relaxed mb-4">
-                                        {{ \Illuminate\Support\Str::limit(
-                                            strip_tags(html_entity_decode(
-                                                $item->explanation,
-                                                ENT_QUOTES | ENT_HTML5,
-                                                'UTF-8'
-                                            )),
-                                            180
-                                        ) }}
-                                    </p>
-
-                                    <!-- Tags -->
-                                    @if ($item->tags->isNotEmpty())
-                                        <div class="flex flex-wrap gap-2 mb-4">
-                                            @foreach ($item->tags as $tag)
-                                                <a
-                                                    href="{{ route('media.index', ['tag' => $tag->id]) }}"
-                                                    class="bg-blue-50 text-blue-700 text-xs px-3 py-1 rounded-full hover:bg-blue-100"
-                                                >
-                                                    {{ $tag->name }}
-                                                </a>
-                                            @endforeach
-                                        </div>
-                                    @endif
-
-                                    @if ($item->copyright)
-                                        <p class="text-xs text-gray-500 mb-3">
-                                            © {{ $item->copyright }}
-                                        </p>
-                                    @endif
-
-                                    @if ($item->source_url)
-                                        <a
-                                            href="{{ $item->source_url }}"
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            class="inline-block text-blue-600 hover:text-blue-800 font-medium text-sm"
-                                        >
-                                            View Original Media
-                                        </a>
-                                    @endif
-                                </div>
-                            </article>
+                        @foreach ($tags as $tag)
+                            <option value="{{ $tag->id }}" @selected((string) ($filters['tag'] ?? '') === (string) $tag->id)>
+                                {{ $tag->name }}
+                            </option>
                         @endforeach
+                    </select>
+                </div>
 
-                    </div>
+                <div class="flex gap-3">
+                    <button type="submit" class="btn btn-primary min-h-[3rem] flex-1 px-6 lg:flex-none">Search</button>
+                    <a href="{{ route('media.index') }}" class="btn btn-quiet min-h-[3rem] flex-1 lg:flex-none">
+                        <x-icon name="reset" class="h-4 w-4" />
+                        Reset
+                    </a>
+                </div>
+            </div>
+        </form>
 
-                    <!-- Pagination -->
-                    <div class="mt-8">
-                        {{ $media->links() }}
-                    </div>
-                @else
-                    <div class="py-12 text-center">
-                        <p class="text-gray-500 text-lg">
-                            No NASA media found.
-                        </p>
+        <p class="mt-4 flex items-start gap-2 text-sm leading-6 text-dust">
+            <x-icon name="info" class="mt-0.5 h-4 w-4 flex-none" />
+            <span>Search covers the titles and descriptions of Astronomy Pictures of the Day saved in this app. It does not search NASA&rsquo;s full image and video library.</span>
+        </p>
+    </section>
 
-                        <p class="text-gray-400 text-sm mt-2">
-                            Try another search term or reset the filters.
-                        </p>
-                    </div>
-                @endif
+    <!-- Media results -->
+    <section aria-labelledby="gallery-heading">
+        <div class="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+            <div>
+                <h2 id="gallery-heading" class="section-heading">Astronomy gallery</h2>
+                <p class="mt-2 text-sm text-dust">
+                    Total found: <span class="tnum font-medium text-ink">{{ number_format($media->total()) }}</span>
+                </p>
             </div>
 
+            @if ($hasFilters)
+                <ul class="flex flex-wrap items-center gap-2" aria-label="Active filters">
+                    @if ($search !== '')
+                        <li>
+                            <a href="{{ route('media.index', array_filter(['tag' => $tagId])) }}"
+                               class="tag gap-1.5 py-1.5"
+                               aria-label="Remove search filter: {{ $search }}">
+                                Search: &ldquo;{{ $search }}&rdquo;
+                                <x-icon name="x" class="h-3.5 w-3.5" />
+                            </a>
+                        </li>
+                    @endif
+
+                    @if ($tagId)
+                        <li>
+                            <a href="{{ route('media.index', array_filter(['search' => $search])) }}"
+                               class="tag gap-1.5 py-1.5"
+                               aria-label="Remove tag filter">
+                                Tag: {{ $activeTag?->name ?? $tagId }}
+                                <x-icon name="x" class="h-3.5 w-3.5" />
+                            </a>
+                        </li>
+                    @endif
+                </ul>
+            @endif
         </div>
-    </div>
+
+        @if ($media->count() > 0)
+            <ul class="media-gallery-grid grid min-w-0 gap-6 sm:grid-cols-2 xl:grid-cols-3">
+                @foreach ($media as $item)
+                    <li class="min-w-0">
+                        <article class="editorial-gallery-card flex h-full min-w-0 flex-col">
+                            <!-- Media preview -->
+                            <x-media-visual :item="$item" />
+
+                            <!-- Media details -->
+                            <div class="flex min-w-0 flex-1 flex-col px-5 pb-6 pt-4">
+                                <time class="text-xs text-dust" datetime="{{ $item->media_date->toDateString() }}">
+                                    {{ $item->media_date->format('d.m.Y') }}
+                                </time>
+
+                                <h3 class="mt-2 break-words text-xl font-semibold leading-snug tracking-tight text-ink">
+                                    {{ $item->title }}
+                                </h3>
+
+                                <p class="mt-2 line-clamp-3 text-sm leading-6 text-dust">
+                                    {{ \Illuminate\Support\Str::limit(
+                                        strip_tags(html_entity_decode(
+                                            $item->explanation,
+                                            ENT_QUOTES | ENT_HTML5,
+                                            'UTF-8'
+                                        )),
+                                        180
+                                    ) }}
+                                </p>
+
+                                <!-- Tags -->
+                                @if ($item->tags->isNotEmpty())
+                                    <ul class="mt-4 flex flex-wrap gap-2" aria-label="Tags">
+                                        @foreach ($item->tags as $tag)
+                                            <li>
+                                                <a href="{{ route('media.index', ['tag' => $tag->id]) }}" class="tag">
+                                                    {{ $tag->name }}
+                                                </a>
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                @endif
+
+                                @if ($item->copyright || $item->source_url)
+                                    <div class="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-5 text-sm">
+                                        @if ($item->copyright)
+                                            <p class="min-w-0 max-w-full truncate text-xs text-dust" title="{{ trim(strip_tags(html_entity_decode($item->copyright, ENT_QUOTES | ENT_HTML5, 'UTF-8'))) }}">
+                                                &copy; {{ trim(strip_tags(html_entity_decode($item->copyright, ENT_QUOTES | ENT_HTML5, 'UTF-8'))) }}
+                                            </p>
+                                        @endif
+
+                                        @if ($item->source_url)
+                                            <a href="{{ $item->source_url }}"
+                                               target="_blank"
+                                               rel="noopener noreferrer"
+                                               class="link ml-auto inline-flex items-center gap-1.5">
+                                                View original
+                                                <x-icon name="external" class="h-3.5 w-3.5" />
+                                                <span class="sr-only">(opens in a new tab)</span>
+                                            </a>
+                                        @endif
+                                    </div>
+                                @endif
+                            </div>
+                        </article>
+                    </li>
+                @endforeach
+            </ul>
+
+            <!-- Pagination -->
+            <div class="mt-8">
+                {{ $media->links() }}
+            </div>
+        @else
+            <div class="panel">
+                <x-empty-state
+                    icon="image"
+                    title="No NASA media found."
+                    message="Try another search term or reset the filters.">
+                    @if ($hasFilters)
+                        <a href="{{ route('media.index') }}" class="btn btn-quiet btn-sm">Reset filters</a>
+                    @endif
+                </x-empty-state>
+            </div>
+        @endif
+    </section>
 </x-app-layout>
