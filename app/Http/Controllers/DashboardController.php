@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Asteroid;
 use App\Models\CloseApproachEvent;
 use App\Models\NasaMedia;
 use Illuminate\View\View;
@@ -30,8 +31,16 @@ class DashboardController extends Controller
             ->limit(3)
             ->get();
 
+        // All figures describe records actually stored in this application.
+        $asteroidCount = Asteroid::query()->count();
+        $hazardousCount = Asteroid::query()->where('is_potentially_hazardous', true)->count();
+        $mediaCount = NasaMedia::query()->count();
+
         return view('dashboard', [
             'apod' => $apod,
+            'asteroidCount' => $asteroidCount,
+            'hazardousCount' => $hazardousCount,
+            'mediaCount' => $mediaCount,
             'upcomingApproaches' => $upcomingApproaches,
         ]);
     }

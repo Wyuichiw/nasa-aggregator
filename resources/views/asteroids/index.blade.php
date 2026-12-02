@@ -1,263 +1,279 @@
-
 <x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-            Asteroid Catalog
-        </h2>
-    </x-slot>
+    <x-slot name="header">Asteroid Catalog</x-slot>
 
-    <div class="py-10">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+    <div class="page-intro">
+        <div class="page-atmosphere" aria-hidden="true"></div>
+        <p class="page-kicker mb-3">Near-Earth objects</p>
+        <h1 class="page-heading">Meet the asteroids near Earth.</h1>
+        <p class="page-deck mt-3">Explore the asteroids in our NASA dataset. Compare how big they are, how fast they travel, and how close their recorded approaches come to Earth.</p>
+    </div>
 
-            @if (session('success'))
-                <div class="rounded-lg border border-green-200 bg-green-50 p-4 text-green-700"
-                     role="status">
-                    {{ session('success') }}
-                </div>
+    @php
+        // Thin non-breaking space keeps big numbers on one line: 4 512 380
+        $fmt = fn ($value, int $decimals = 0) => number_format((float) $value, $decimals, '.', "\u{00A0}");
+
+        $sortBy = $filters['sort_by'] ?? 'distance';
+        $sortDirection = $filters['sort_direction'] ?? 'asc';
+
+        // Header links keep every active filter and flip the direction.
+        $sortUrl = function (string $key) use ($sortBy, $sortDirection) {
+            $direction = ($sortBy === $key && $sortDirection === 'asc') ? 'desc' : 'asc';
+
+            return request()->fullUrlWithQuery([
+                'sort_by' => $key,
+                'sort_direction' => $direction,
+                'page' => null,
+            ]);
+        };
+
+        $sortable = [
+            'diameter' => 'Diameter',
+            'distance' => 'Closest distance',
+            'velocity' => 'Relative speed',
+        ];
+
+        $activeFilters = collect(['date_from', 'date_to', 'hazardous'])
+            ->filter(fn ($key) => filled($filters[$key] ?? null))
+            ->count();
+
+        $hasDateFilter = filled($filters['date_from'] ?? null) || filled($filters['date_to'] ?? null);
+    @endphp
+
+    <p class="mb-5 max-w-3xl text-sm leading-6 text-dust">Each asteroid appears once. The distance is the closest recorded approach, and the speed is the highest recorded for that object. Filter by date to compare a specific period.</p>
+
+    <!-- Filters -->
+    <section class="editorial-filter"
+             aria-labelledby="filters-heading"
+             x-data="{ open: window.matchMedia('(min-width: 1024px)').matches || {{ ($errors->any() || $activeFilters > 0) ? 'true' : 'false' }} }">
+        <div class="flex items-center justify-between gap-3 px-5 py-3.5 lg:hidden">
+            <h2 id="filters-heading" class="flex items-center gap-2 text-sm font-medium text-ink">
+                <x-icon name="sliders" class="h-4 w-4 text-dust" />
+                Filters
+                @if ($activeFilters > 0)
+                    <span class="badge badge-info px-2 py-0.5">{{ $activeFilters }} active</span>
+                @endif
+            </h2>
+
+            <button type="button" class="btn btn-ghost btn-sm" @click="open = ! open" :aria-expanded="open.toString()" aria-controls="asteroid-filters">
+                <span x-text="open ? 'Hide' : 'Show'">Hide</span>
+            </button>
+        </div>
+
+        <form id="asteroid-filters" method="GET" action="{{ route('asteroids.index') }}" x-show="open" class="px-5 pb-5 pt-1 lg:p-5">
+            @if ($errors->any())
+                <x-alert type="error" class="mb-5">
+                    <p class="font-medium">Please correct the following errors:</p>
+                    <ul class="mt-1 list-inside list-disc text-sm">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </x-alert>
             @endif
 
-            <!-- Filters -->
-            <div class="bg-white shadow-sm rounded-xl p-6">
-                <h3 class="text-xl font-bold text-gray-800 mb-5">
-                    Filter Asteroids
-                </h3>
+            <div class="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-[repeat(6,minmax(0,1fr))_auto] xl:items-end">
+                <div>
+                    <x-input-label for="date_from" value="Date from" />
+                    <input type="date" id="date_from" name="date_from"
+                           value="{{ $filters['date_from'] ?? '' }}"
+                           class="field"
+                           @error('date_from') aria-invalid="true" @enderror>
+                    @error('date_from')
+                        <p class="mt-1.5 text-sm text-alert">{{ $message }}</p>
+                    @enderror
+                </div>
 
-                @if ($errors->any())
-                    <div class="mb-6 rounded-lg border border-red-200 bg-red-50 p-4"
-                         role="alert">
-                        <p class="font-semibold text-red-700">
-                            Please correct the following errors:
-                        </p>
+                <div>
+                    <x-input-label for="date_to" value="Date to" />
+                    <input type="date" id="date_to" name="date_to"
+                           value="{{ $filters['date_to'] ?? '' }}"
+                           class="field"
+                           @error('date_to') aria-invalid="true" @enderror>
+                    @error('date_to')
+                        <p class="mt-1.5 text-sm text-alert">{{ $message }}</p>
+                    @enderror
+                </div>
 
-                        <ul class="mt-2 list-disc list-inside text-sm text-red-600">
-                            @foreach ($errors->all() as $error)
-                                <li>{{ $error }}</li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
+                <div class="col-span-2 lg:col-span-1">
+                    <x-input-label for="hazardous" value="Hazard status" />
+                    <select id="hazardous" name="hazardous" class="field">
+                        <option value="">All Asteroids</option>
+                        <option value="1" @selected(($filters['hazardous'] ?? '') === '1')>Hazardous Only</option>
+                        <option value="0" @selected(($filters['hazardous'] ?? '') === '0')>Safe Only</option>
+                    </select>
+                    @error('hazardous')
+                        <p class="mt-1.5 text-sm text-alert">{{ $message }}</p>
+                    @enderror
+                </div>
 
-                <form method="GET" action="{{ route('asteroids.index') }}">
-                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div>
+                    <x-input-label for="sort_by" value="Sort by" />
+                    <select id="sort_by" name="sort_by" class="field">
+                        @foreach ([
+                            'distance' => 'Closest distance',
+                            'velocity' => 'Relative speed',
+                            'diameter' => 'Max diameter',
+                        ] as $value => $label)
+                            <option value="{{ $value }}" @selected($sortBy === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
 
-                        <div>
-                            <label for="date_from" class="block text-sm font-medium mb-1">
-                                Date From
-                            </label>
-                            <input type="date" id="date_from" name="date_from"
-                                value="{{ $filters['date_from'] ?? '' }}"
-                                class="w-full border-gray-300 rounded-lg">
-                            @error('date_from')
-                                <p class="text-red-600 text-sm mt-1">{{ $message }}</p>
-                            @enderror
-                        </div>
+                <div>
+                    <x-input-label for="sort_direction" value="Direction" />
+                    <select id="sort_direction" name="sort_direction" class="field">
+                        <option value="asc" @selected($sortDirection === 'asc')>Ascending</option>
+                        <option value="desc" @selected($sortDirection === 'desc')>Descending</option>
+                    </select>
+                </div>
 
-                        <div>
-                            <label for="date_to" class="block text-sm font-medium mb-1">
-                                Date To
-                            </label>
-                            <input type="date" id="date_to" name="date_to"
-                                value="{{ $filters['date_to'] ?? '' }}"
-                                class="w-full border-gray-300 rounded-lg">
-                            @error('date_to')
-                                <p class="text-red-600 text-sm mt-1">{{ $message }}</p>
-                            @enderror
-                        </div>
+                <div>
+                    <x-input-label for="per_page" value="Per page" />
+                    <select id="per_page" name="per_page" class="field">
+                        @foreach ([10, 20, 50, 100] as $number)
+                            <option value="{{ $number }}" @selected((int) ($filters['per_page'] ?? 10) === $number)>{{ $number }}</option>
+                        @endforeach
+                    </select>
+                </div>
 
-                        <div>
-                            <label for="hazardous" class="block text-sm font-medium mb-1">
-                                Hazard Status
-                            </label>
-                            <select id="hazardous" name="hazardous"
-                                class="w-full border-gray-300 rounded-lg">
-                                <option value="">All Asteroids</option>
-                                <option value="1" @selected(($filters['hazardous'] ?? '') === '1')>
-                                    Hazardous Only
-                                </option>
-                                <option value="0" @selected(($filters['hazardous'] ?? '') === '0')>
-                                    Safe Only
-                                </option>
-                            </select>
-                            @error('hazardous')
-                                <p class="text-red-600 text-sm mt-1">{{ $message }}</p>
-                            @enderror
-                        </div>
-
-                        <div>
-                            <label for="sort_by" class="block text-sm font-medium mb-1">
-                                Sort By
-                            </label>
-                            <select id="sort_by" name="sort_by"
-                                class="w-full border-gray-300 rounded-lg">
-                                @foreach ([
-                                    'distance' => 'Miss Distance',
-                                    'velocity' => 'Velocity',
-                                    'diameter' => 'Maximum Diameter',
-                                ] as $value => $label)
-                                    <option value="{{ $value }}"
-                                        @selected(($filters['sort_by'] ?? 'distance') === $value)>
-                                        {{ $label }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        <div>
-                            <label for="sort_direction" class="block text-sm font-medium mb-1">
-                                Sort Direction
-                            </label>
-                            <select id="sort_direction" name="sort_direction"
-                                class="w-full border-gray-300 rounded-lg">
-                                <option value="asc"
-                                    @selected(($filters['sort_direction'] ?? 'asc') === 'asc')>
-                                    Ascending
-                                </option>
-                                <option value="desc"
-                                    @selected(($filters['sort_direction'] ?? 'asc') === 'desc')>
-                                    Descending
-                                </option>
-                            </select>
-                        </div>
-
-                        <div>
-                            <label for="per_page" class="block text-sm font-medium mb-1">
-                                Records Per Page
-                            </label>
-                            <select id="per_page" name="per_page"
-                                class="w-full border-gray-300 rounded-lg">
-                                @foreach ([10, 20, 50, 100] as $number)
-                                    <option value="{{ $number }}"
-                                        @selected((int) ($filters['per_page'] ?? 10) === $number)>
-                                        {{ $number }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="flex flex-wrap gap-3 mt-6">
-                        <button type="submit"
-                            class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg">
-                            Apply Filters
-                        </button>
-
-                        <a href="{{ route('asteroids.index') }}"
-                            class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-5 py-2 rounded-lg">
-                            Reset
-                        </a>
-                    </div>
-                </form>
+                <div class="col-span-2 flex gap-3 lg:col-span-3 xl:col-span-1">
+                    <button type="submit" class="btn btn-primary flex-1 xl:flex-none">Apply</button>
+                    <a href="{{ route('asteroids.index') }}" class="btn btn-quiet flex-1 xl:flex-none">
+                        <x-icon name="reset" class="h-4 w-4" />
+                        Reset
+                    </a>
+                </div>
             </div>
+        </form>
+    </section>
 
-            <!-- Asteroid table -->
-            <div class="bg-white shadow-sm rounded-xl overflow-hidden">
-                <div class="p-6 border-b">
-                    <h3 class="text-xl font-bold text-gray-800">
-                        Asteroids
-                    </h3>
-                    <p class="text-sm text-gray-500 mt-1">
-                        Total found: {{ $asteroids->total() }}
-                    </p>
-                </div>
-
-                <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-gray-200">
-                        <thead class="bg-gray-50">
-                            <tr class="text-left text-sm font-semibold text-gray-700">
-                                <th class="px-5 py-4">Asteroid</th>
-                                <th class="px-5 py-4">Diameter (m)</th>
-                                <th class="px-5 py-4">Min Distance (km)</th>
-                                <th class="px-5 py-4">Max Velocity (km/h)</th>
-                                <th class="px-5 py-4">Hazard</th>
-                                <th class="px-5 py-4">Hazard Score</th>
-                                <th class="px-5 py-4">Watchlist</th>
-                            </tr>
-                        </thead>
-
-                        <tbody class="divide-y divide-gray-100">
-                            @forelse ($asteroids as $asteroid)
-                                <tr class="hover:bg-gray-50">
-                                    <td class="px-5 py-4">
-                                        <p class="font-semibold text-gray-900">
-                                            {{ $asteroid->name }}
-                                        </p>
-                                        <p class="text-xs text-gray-500">
-                                            NASA ID: {{ $asteroid->nasa_reference_id }}
-                                        </p>
-                                    </td>
-
-                                    <td class="px-5 py-4">
-                                        {{ number_format((float) $asteroid->estimated_diameter_max_m, 2) }}
-                                    </td>
-
-                                    <td class="px-5 py-4">
-                                        @if ($asteroid->min_distance_km !== null)
-                                            {{ number_format((float) $asteroid->min_distance_km, 2) }}
-                                        @else
-                                            —
-                                        @endif
-                                    </td>
-
-                                    <td class="px-5 py-4">
-                                        @if ($asteroid->max_velocity_kmh !== null)
-                                            {{ number_format((float) $asteroid->max_velocity_kmh, 2) }}
-                                        @else
-                                            —
-                                        @endif
-                                    </td>
-
-                                    <td class="px-5 py-4">
-                                        @if ($asteroid->is_potentially_hazardous)
-                                            <span class="text-red-600 font-semibold">
-                                                Hazardous
-                                            </span>
-                                        @else
-                                            <span class="text-green-600 font-semibold">
-                                                Safe
-                                            </span>
-                                        @endif
-                                    </td>
-
-                                    <td class="px-5 py-4 font-semibold">
-                                        {{ number_format((float) $asteroid->calculated_hazard_index, 2) }}
-                                    </td>
-
-                                    <td class="px-5 py-4">
-                                        @if ($watchedAsteroidIds->contains($asteroid->id))
-                                            <span class="inline-flex items-center rounded-lg bg-green-100 px-3 py-2 text-sm font-semibold text-green-700">
-                                                ✓ In Watchlist
-                                            </span>
-                                        @else
-                                            <form method="POST" action="{{ route('watchlist.store') }}">
-                                                @csrf
-
-                                                <input type="hidden"
-                                                       name="asteroid_id"
-                                                       value="{{ $asteroid->id }}">
-
-                                                <button type="submit"
-                                                        class="whitespace-nowrap rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700">
-                                                    + Add to Watchlist
-                                                </button>
-                                            </form>
-                                        @endif
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="7" class="px-5 py-10 text-center text-gray-500">
-                                        No asteroids found for the selected filters.
-                                    </td>
-                                </tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-
-                <div class="p-6 border-t">
-                    {{ $asteroids->links() }}
-                </div>
+    <!-- Results -->
+    <section class="overflow-hidden" aria-labelledby="results-heading">
+        <div class="flex flex-wrap items-end justify-between gap-3 px-1 py-6">
+            <div>
+                <h2 id="results-heading" class="section-heading">Asteroids in the catalog</h2>
+                <p class="mt-2 text-sm text-dust">
+                    Total found: <span class="tnum font-medium text-ink">{{ $fmt($asteroids->total()) }}</span>
+                    @if ($hasDateFilter)
+                        <span class="block sm:inline">
+                            (distance and speed only use approaches in the selected dates)
+                        </span>
+                    @endif
+                </p>
             </div>
         </div>
-    </div>
+
+        @if ($asteroids->count() > 0)
+            <div class="overflow-x-auto"><table class="tbl">
+                <thead>
+                    <tr>
+                        <th scope="col" class="pl-6">Asteroid</th>
+
+                        @foreach ($sortable as $key => $label)
+                            @php
+                                $isActive = $sortBy === $key;
+                            @endphp
+                            <th scope="col"
+                                class="xl:text-right"
+                                @if ($isActive) aria-sort="{{ $sortDirection === 'asc' ? 'ascending' : 'descending' }}" @endif>
+                                <a href="{{ $sortUrl($key) }}"
+                                   class="inline-flex items-center gap-1 rounded transition-colors hover:text-ink {{ $isActive ? 'text-ink' : '' }}">
+                                    {{ $label }}
+                                    @if ($isActive)
+                                        <x-icon :name="$sortDirection === 'asc' ? 'arrow-up' : 'arrow-down'" class="h-3.5 w-3.5 text-signal" />
+                                    @endif
+                                </a>
+                            </th>
+                        @endforeach
+
+                        <th scope="col"><span title="Potentially hazardous asteroid classification supplied by NASA, not a collision prediction">NASA hazard status <x-info-help topic="hazard" /></span></th>
+                        <th scope="col"><span title="App-calculated index, not NASA’s Potentially Hazardous classification">Hazard score <x-info-help topic="score" /></span></th>
+                        <th scope="col" class="pr-6">Watchlist</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @foreach ($asteroids as $asteroid)
+                        @php
+                            $lunar = $asteroid->min_distance_km !== null ? (float) $asteroid->min_distance_km / 384400 : null;
+                        @endphp
+                        <tr>
+                            <td data-label="Asteroid" class="xl:pl-6">
+                                <p class="text-base font-semibold text-ink">{{ $asteroid->name }}</p>
+                                <p class="text-xs text-dust">NASA ID: {{ $asteroid->nasa_reference_id }}</p>
+                            </td>
+
+                            <td data-label="Diameter" class="xl:text-right" title="Estimated maximum diameter">
+                                {{ $fmt($asteroid->estimated_diameter_max_m, 1) }} m
+                            </td>
+
+                            <td data-label="Distance" class="xl:text-right">
+                                @if ($asteroid->min_distance_km !== null)
+                                    <span>
+                                        {{ $fmt($asteroid->min_distance_km) }} km
+                                        <span class="block text-xs text-dust" >
+                                            {{ $fmt($lunar, $lunar >= 10 ? 1 : 2) }} lunar distances
+                                        </span>
+                                    </span>
+                                @else
+                                    <span class="text-dust">&mdash;</span>
+                                @endif
+                            </td>
+
+                            <td data-label="Velocity" class="xl:text-right">
+                                @if ($asteroid->max_velocity_kmh !== null)
+                                    {{ $fmt($asteroid->max_velocity_kmh) }} km/h
+                                @else
+                                    <span class="text-dust">&mdash;</span>
+                                @endif
+                            </td>
+
+                            <td data-label="Hazard">
+                                <x-hazard-badge :hazardous="$asteroid->is_potentially_hazardous" />
+                            </td>
+
+                            <td data-label="Hazard score">
+                                <x-hazard-meter :score="$asteroid->calculated_hazard_index" width="w-20 flex-none" class="justify-end xl:justify-start" />
+                            </td>
+
+                            <td data-label="Action" class="xl:pr-6">
+                                @if ($watchedAsteroidIds->contains($asteroid->id))
+                                    <span class="badge badge-info">
+                                        <x-icon name="check" class="h-3.5 w-3.5" />
+                                        In Watchlist
+                                    </span>
+                                @else
+                                    <form method="POST" action="{{ route('watchlist.store') }}">
+                                        @csrf
+
+                                        <input type="hidden" name="asteroid_id" value="{{ $asteroid->id }}">
+
+                                        <button type="submit"
+                                                class="btn btn-quiet btn-sm whitespace-nowrap"
+                                                aria-label="Add to Watchlist: {{ $asteroid->name }}">
+                                            <x-icon name="plus" class="h-4 w-4" />
+                                            Add to Watchlist
+                                        </button>
+                                    </form>
+                                @endif
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table></div>
+        @else
+            <x-empty-state
+                icon="radar"
+                title="No asteroids found for the selected filters."
+                message="Widen the date range or reset the filters to see more asteroids.">
+                <a href="{{ route('asteroids.index') }}" class="btn btn-quiet btn-sm">Reset filters</a>
+            </x-empty-state>
+        @endif
+
+        @if ($asteroids->hasPages())
+            <div class="border-t border-seam px-5 py-4 sm:px-6">
+                {{ $asteroids->links() }}
+            </div>
+        @endif
+    </section>
 </x-app-layout>
