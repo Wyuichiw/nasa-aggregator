@@ -150,7 +150,8 @@ class NasaApiService
         if (! $response->successful()) {
             throw new RuntimeException(
                 'NASA APOD API request failed. HTTP '
-                .$response->status()
+                .$response->status(),
+                $response->status()
             );
         }
 
@@ -162,7 +163,13 @@ class NasaApiService
             );
         }
 
-        return ApodData::fromArray($data);
+        $apod = ApodData::fromArray($data);
+
+        if ($apod->date !== $date) {
+            throw new InvalidArgumentException('NASA returned APOD for a different date.');
+        }
+
+        return $apod;
     }
 
     public function getLatestApod(): ApodData

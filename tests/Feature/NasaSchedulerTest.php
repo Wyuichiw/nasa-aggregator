@@ -35,7 +35,7 @@ class NasaSchedulerTest extends TestCase
         $apodEvent = collect($events)->first(
             fn ($event) => str_contains(
                 $event->command ?? '',
-                'nasa:fetch-apod'
+                'nasa:fetch-apod --days=7'
             )
         );
 

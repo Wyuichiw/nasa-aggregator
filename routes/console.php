@@ -13,7 +13,7 @@ Schedule::command('nasa:fetch-asteroids --days=7')
     ->dailyAt('03:00')
     ->timezone('UTC');
 
-Schedule::command('nasa:fetch-apod')
+Schedule::command('nasa:fetch-apod --days=7')
     ->dailyAt('09:00')
     ->timezone('UTC')
     ->withoutOverlapping();
