@@ -7,6 +7,7 @@ use App\Models\Tag;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class MediaLibraryTest extends TestCase
@@ -74,6 +75,7 @@ class MediaLibraryTest extends TestCase
 
     public function test_fulltext_search_finds_media_by_title(): void
     {
+        Http::fake();
         $user = User::factory()->create();
 
         $this->createMedia(
@@ -94,6 +96,8 @@ class MediaLibraryTest extends TestCase
         $response->assertOk()
             ->assertSee('Spectacular Galaxy Formation')
             ->assertDontSee('Beautiful Lunar Surface');
+
+        Http::assertNothingSent();
     }
 
     public function test_fulltext_search_finds_media_by_description(): void

@@ -79,6 +79,19 @@ docker compose exec laravel.test php artisan nasa:recalculate-hazard
 
 Для виконання поставлених у чергу завдань потрібен працюючий контейнер `queue`. Статус дивіться через `docker compose ps` і `docker compose logs queue`.
 
+### Історичний імпорт і щоденні оновлення
+
+Виконайте `docker compose exec laravel.test php artisan migrate`, щоб база могла зберігати довгі підписи авторів APOD. Після запуску сервісів `queue` та `scheduler` запустіть історичний імпорт за потрібний період. Наприклад, для трьох років до вчорашнього дня:
+
+```powershell
+$historyStart = [DateTime]::UtcNow.AddYears(-3).ToString('yyyy-MM-dd')
+docker compose exec laravel.test php artisan nasa:backfill $historyStart
+```
+
+Другий аргумент задає кінцеву дату включно. Параметр `--only=apod` або `--only=asteroids` обмежує імпорт одним набором даних. Імпортер запитує зближення інтервалами до семи днів і пропускає вже збережені дати APOD. Після переривання можна повторити команду або вказати коротший діапазон. Дати APOD, для яких NASA не повернула запис або повернула невалідні дані, відображаються в консолі.
+
+Laravel Scheduler щодня о 03:00 UTC ставить у чергу імпорт астероїдів за попередні сім днів, а о 09:00 UTC заповнює пропущені APOD за такий самий період. Автоматичні задачі працюють, поки запущено Docker і сервіси `scheduler` та `queue`. Перелік завдань показує команда `docker compose exec laravel.test php artisan schedule:list`.
+
 ### WebP-прев'ю APOD
 
 ```powershell
